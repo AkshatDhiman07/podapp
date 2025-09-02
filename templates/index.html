@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>K8s Manager</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    select, button { margin: 5px; padding: 6px; }
+    .section { margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Kubernetes Manager</h1>
+  <label for="namespace">Select Namespace:</label>
+  <select id="namespace" onchange="loadResources()"></select>
+
+  <div class="section">
+    <h2>Deployments</h2>
+    <ul id="deployments"></ul>
+  </div>
+
+  <div class="section">
+    <h2>Pods</h2>
+    <ul id="pods"></ul>
+  </div>
+
+<script>
+async function loadNamespaces() {
+  const res = await fetch('/namespaces');
+  const data = await res.json();
+  const nsDropdown = document.getElementById('namespace');
+  nsDropdown.innerHTML = '<option value="">--Select--</option>';
+  data.forEach(ns => {
+    const opt = document.createElement('option');
+    opt.value = ns; opt.innerText = ns;
+    nsDropdown.appendChild(opt);
+  });
+}
+
+async function loadResources() {
+  const ns = document.getElementById('namespace').value;
+  if (!ns) return;
+
+  // Deployments
+  const depRes = await fetch(`/deployments?namespace=${ns}`);
+  const deployments = await depRes.json();
+  const depList = document.getElementById('deployments');
+  depList.innerHTML = '';
+  deployments.forEach(dep => {
+    const li = document.createElement('li');
+    li.innerHTML = `${dep} <button onclick="restartDeployment('${ns}','${dep}')">Restart</button>`;
+    depList.appendChild(li);
+  });
+
+  // Pods
+  const podRes = await fetch(`/pods?namespace=${ns}`);
+  const pods = await podRes.json();
+  const podList = document.getElementById('pods');
+  podList.innerHTML = '';
+  pods.forEach(pod => {
+    const li = document.createElement('li');
+    li.innerHTML = `${pod} <button onclick="downloadLogs('${ns}','${pod}')">Download Logs</button>`;
+    podList.appendChild(li);
+  });
+}
+
+async function restartDeployment(ns, name) {
+  await fetch('/deployments/restart', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ namespace: ns, name })
+  });
+  alert(`Deployment ${name} restarted!`);
+}
+
+function downloadLogs(ns, pod) {
+  window.location = `/pods/${pod}/logs?namespace=${ns}`;
+}
+
+loadNamespaces();
+</script>
+</body>
+</html>
+
